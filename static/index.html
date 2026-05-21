@@ -1,0 +1,1429 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>מגבש - יום סיירות</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: Arial, sans-serif; background: #1a1a2e; color: #eee; min-height: 100vh; }
+
+  .screen { display: none; padding: 20px; max-width: 700px; margin: 0 auto; }
+  .screen.active { display: block; }
+
+  h1 { text-align: center; color: #e94560; margin-bottom: 24px; font-size: 2rem; }
+  h2 { color: #e94560; margin-bottom: 16px; font-size: 1.3rem; }
+
+  .card { background: #16213e; border-radius: 12px; padding: 20px; margin-bottom: 16px; border: 1px solid #0f3460; }
+
+  input[type=number], input[type=text] {
+    width: 100%; padding: 12px; font-size: 1.2rem;
+    border-radius: 8px; border: 2px solid #0f3460;
+    background: #0f3460; color: #eee; text-align: center; margin-bottom: 12px;
+  }
+
+  button {
+    padding: 12px 24px; border: none; border-radius: 8px; font-size: 1rem;
+    cursor: pointer; transition: opacity 0.15s, transform 0.1s; font-family: Arial, sans-serif;
+  }
+  button:active { transform: scale(0.97); }
+  button:disabled { opacity: 0.35; cursor: not-allowed; }
+
+  .btn-primary  { background: #e94560; color: #fff; width: 100%; font-size: 1.1rem; padding: 14px; }
+  .btn-secondary{ background: #0f3460; color: #eee; }
+  .btn-warning  { background: #f5a623; color: #1a1a2e; }
+  .btn-danger   { background: #c0392b; color: #fff; }
+
+  /* Room code display */
+  .room-code {
+    font-size: 2.5rem; font-weight: bold; letter-spacing: 6px; color: #f5a623;
+    text-align: center; padding: 12px; background: #0f3460;
+    border-radius: 10px; margin-bottom: 12px;
+  }
+  .room-code-small {
+    font-size: 0.82rem; color: #aaa; text-align: center; margin-bottom: 4px;
+  }
+
+  /* Position axis */
+  .axis-header { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; flex-wrap: wrap; }
+  .active-pos-badge {
+    background: #f5a623; color: #1a1a2e; font-weight: bold;
+    padding: 4px 14px; border-radius: 20px; font-size: 1.1rem; min-width: 40px; text-align: center;
+  }
+  .axis-nav { padding: 6px 14px; font-size: 1rem; }
+
+  .pos-axis {
+    display: flex; gap: 5px; overflow-x: auto;
+    padding: 4px 2px 10px; margin-bottom: 12px;
+    scrollbar-width: thin; scrollbar-color: #0f3460 transparent;
+  }
+  .pos-slot {
+    min-width: 46px; height: 54px; border-radius: 9px; flex-shrink: 0;
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    cursor: pointer; border: 2px solid #1a4a8a; background: #0a1628; color: #445;
+    transition: all 0.12s; gap: 1px;
+  }
+  .pos-slot:hover { border-color: #3a7adf; color: #aaa; }
+  .pos-slot.filled  { background: #1e6b3e; border-color: #27ae60; color: #fff; }
+  .pos-slot.active  { border-color: #f5a623 !important; box-shadow: 0 0 0 2px #f5a62355; }
+  .pos-slot .slot-num { font-size: 0.58rem; opacity: 0.7; }
+  .pos-slot .slot-val { font-size: 0.95rem; font-weight: bold; }
+
+  /* Number grid */
+  .grid { display: grid; grid-template-columns: repeat(6, 1fr); gap: 8px; }
+  @media (max-width: 500px) { .grid { grid-template-columns: repeat(5, 1fr); } }
+
+  .num-btn {
+    aspect-ratio: 1; border-radius: 10px; font-size: 1.05rem; font-weight: bold;
+    background: #0f3460; color: #eee; border: 2px solid #1a4a8a;
+    display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 4px;
+  }
+  .num-btn:hover:not(:disabled) { background: #1a4a8a; }
+  .num-btn.assigned { background: #1e6b3e; border-color: #27ae60; color: #fff; }
+  .num-btn .place-label { font-size: 0.6rem; opacity: 0.85; }
+
+  /* Top bar */
+  .top-bar { display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px; gap: 8px; }
+  .round-badge { background: #0f3460; padding: 4px 12px; border-radius: 20px; font-size: 0.85rem; color: #aaa; }
+
+  .actions-row { display: flex; gap: 10px; margin-bottom: 14px; }
+  .actions-row button { flex: 1; }
+
+  /* Scoring */
+  .seg-control { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 10px; }
+  .seg-btn {
+    flex: 1; min-width: 80px; padding: 8px 10px;
+    background: #0f3460; color: #aaa; border-radius: 8px; font-size: 0.85rem; border: 2px solid transparent;
+  }
+  .seg-btn.active { background: #1a4a8a; color: #fff; border-color: #e94560; }
+  .custom-base-row { display: flex; align-items: center; gap: 10px; margin-top: 8px; }
+  .custom-base-row input { width: 80px; margin: 0; padding: 8px; font-size: 1rem; }
+  .custom-base-row label { color: #aaa; font-size: 0.9rem; }
+
+  /* Scoreboard */
+  table { width: 100%; border-collapse: collapse; }
+  th { background: #0f3460; padding: 8px 12px; text-align: right; color: #aaa; font-size: 0.85rem; }
+  td { padding: 8px 12px; border-bottom: 1px solid #0f3460; }
+  tr:first-child td { color: #f5a623; font-weight: bold; }
+  tr:nth-child(2) td { color: #c0c0c0; }
+  tr:nth-child(3) td { color: #cd7f32; }
+
+  .empty-state { text-align: center; color: #555; padding: 20px; font-size: 0.9rem; }
+  .divider { border: none; border-top: 1px solid #0f3460; margin: 16px 0; }
+
+  /* Summary report */
+  .report-header { text-align: center; margin-bottom: 24px; }
+  .report-header h1 { font-size: 1.6rem; margin-bottom: 4px; }
+  .report-meta { color: #aaa; font-size: 0.85rem; }
+  .report-section { margin-bottom: 28px; }
+  .report-section h3 { color: #f5a623; font-size: 1rem; margin-bottom: 10px; border-bottom: 1px solid #0f3460; padding-bottom: 6px; }
+  .round-card { background: #0f3460; border-radius: 10px; padding: 14px; margin-bottom: 14px; }
+  .round-card h4 { color: #e94560; margin-bottom: 4px; font-size: 0.95rem; }
+  .round-card .act-tag { background: #1a1a2e; color: #f5a623; font-size: 0.75rem; padding: 2px 8px; border-radius: 10px; }
+  .round-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); gap: 6px; margin-top: 10px; }
+  .round-entry { background: #16213e; border-radius: 6px; padding: 6px 10px; font-size: 0.82rem; }
+  .round-entry .pos { color: #aaa; font-size: 0.7rem; }
+  .round-entry .pts { color: #4aaa4a; font-weight: bold; }
+  .absent-list { color: #666; font-size: 0.8rem; margin-top: 8px; }
+  .no-print { }
+
+  @media print {
+    body { background: #fff; color: #000; }
+    .no-print { display: none !important; }
+    .screen { display: none !important; }
+    #screen-summary { display: block !important; max-width: 100%; padding: 10px; }
+    .card, .round-card { background: #f5f5f5; border: 1px solid #ccc; break-inside: avoid; }
+    .report-header h1 { color: #000; }
+    .report-section h3 { color: #333; border-color: #ccc; }
+    .round-card h4 { color: #c00; }
+    .round-entry { background: #eee; border: 1px solid #ddd; }
+    table th { background: #ddd; color: #000; }
+    td { border-bottom: 1px solid #ddd; color: #000; }
+    tr:first-child td { color: #333; }
+    tr:nth-child(2) td, tr:nth-child(3) td { color: #333; }
+    h2 { color: #333; }
+  }
+
+  /* Tzukon screen */
+  .tzukon-grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 10px; margin-bottom: 16px; }
+  @media (max-width: 500px) { .tzukon-grid { grid-template-columns: repeat(4, 1fr); } }
+  .tzukon-btn {
+    border-radius: 12px; border: 2px solid #1a4a8a; background: #0f3460; color: #eee;
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    padding: 10px 4px; cursor: pointer; font-family: Arial, sans-serif;
+    transition: background 0.12s, transform 0.08s; min-height: 72px;
+  }
+  .tzukon-btn:active { transform: scale(0.94); }
+  .tzukon-btn .tz-num { font-size: 1.1rem; font-weight: bold; }
+  .tzukon-btn .tz-laps { font-size: 1.4rem; font-weight: bold; color: #f5a623; line-height: 1; }
+  .tzukon-btn .tz-label { font-size: 0.6rem; color: #aaa; }
+  .tzukon-btn.has-laps { border-color: #27ae60; background: #0d2e1a; }
+  .inc-btn { padding: 8px 16px; border-radius: 8px; font-size: 1rem; font-weight: bold; border: 2px solid transparent; }
+  .inc-btn.active { border-color: #f5a623; background: #2a2200; color: #f5a623; }
+  .lapboard { list-style: none; }
+  .lapboard li { display: flex; justify-content: space-between; padding: 6px 0; border-bottom: 1px solid #0f3460; font-size: 0.9rem; }
+  .lapboard li:last-child { border-bottom: none; }
+
+  /* Help screen */
+  .help-row {
+    display: flex; gap: 10px; align-items: flex-start;
+    padding: 7px 0; border-bottom: 1px solid #0f3460; font-size: 0.88rem; color: #ccc;
+  }
+  .help-row:last-of-type { border-bottom: none; }
+  .help-btn-tag {
+    flex-shrink: 0; background: #0f3460; color: #f5a623;
+    border-radius: 6px; padding: 2px 8px; font-size: 0.78rem; font-weight: bold;
+    white-space: nowrap; margin-top: 1px;
+  }
+  .help-example {
+    background: #0a1628; border-right: 3px solid #e94560;
+    padding: 6px 10px; border-radius: 0 6px 6px 0; font-size: 0.8rem;
+    color: #aaa; margin: 6px 0 2px;
+  }
+
+  /* Bor (חפירת בור) screen */
+  .bor-btn {
+    border-radius: 10px; border: 2px solid #1a4a8a; background: #0f3460; color: #eee;
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    padding: 8px 4px; cursor: pointer; font-family: Arial, sans-serif;
+    transition: background 0.12s, transform 0.08s; min-height: 68px;
+  }
+  .bor-btn:active { transform: scale(0.94); }
+  .bor-btn .bor-num { font-size: 1.05rem; font-weight: bold; }
+  .bor-btn .bor-val { font-size: 1.3rem; font-weight: bold; color: #f5a623; line-height: 1; }
+  .bor-btn .bor-label { font-size: 0.58rem; color: #aaa; }
+  .bor-btn.rated { border-color: #27ae60; background: #0d2e1a; }
+  .rating-sel { display: flex; gap: 5px; flex-wrap: wrap; }
+  .rating-sel button {
+    width: 34px; height: 34px; border-radius: 8px; border: 2px solid transparent;
+    background: #0f3460; color: #aaa; font-size: 0.9rem; font-weight: bold; padding: 0;
+  }
+  .rating-sel button.active { border-color: #f5a623; background: #2a2200; color: #f5a623; }
+
+  /* Activity selector */
+  .activity-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; margin-bottom: 10px; }
+  .act-btn {
+    padding: 10px 8px; border-radius: 8px; font-size: 0.88rem;
+    background: #0f3460; color: #aaa; border: 2px solid transparent; cursor: pointer;
+    font-family: Arial, sans-serif; transition: all 0.12s; text-align: center;
+  }
+  .act-btn:hover { border-color: #3a7adf; color: #eee; }
+  .act-btn.active { background: #1a4a8a; color: #fff; border-color: #e94560; }
+  .activity-label {
+    display: inline-block; background: #0f3460; color: #f5a623;
+    padding: 2px 10px; border-radius: 12px; font-size: 0.82rem; margin-right: 8px;
+  }
+</style>
+</head>
+<body>
+
+<!-- SCREEN: Landing -->
+<div id="screen-landing" class="screen active">
+  <h1>מגבש - יום סיירות</h1>
+  <div class="card">
+    <h2>צור חדר חדש</h2>
+    <label style="display:block;margin-bottom:8px;color:#aaa;">מספר משתתפים</label>
+    <input type="number" id="input-participants" value="30" min="1" max="100">
+    <button class="btn-primary" onclick="createRoom()">צור חדר</button>
+  </div>
+  <div class="card">
+    <h2>הצטרף לחדר קיים</h2>
+    <label style="display:block;margin-bottom:8px;color:#aaa;">קוד חדר</label>
+    <input type="text" id="input-code" placeholder="1234" maxlength="4" style="letter-spacing:6px;font-size:1.5rem;">
+    <button class="btn-primary" style="background:#0f3460;" onclick="joinRoom()">הצטרף</button>
+  </div>
+</div>
+
+<!-- SCREEN: Waiting -->
+<div id="screen-waiting" class="screen">
+  <div class="top-bar">
+    <h1 style="margin:0;font-size:1.3rem;">מגבש</h1>
+    <span class="round-badge" id="round-count-badge">סיבוב 0</span>
+    <span id="room-code-badge" style="background:#f5a623;color:#1a1a2e;font-weight:bold;padding:4px 12px;border-radius:20px;font-size:0.9rem;letter-spacing:3px;"></span>
+  </div>
+
+  <div class="card">
+    <h2 style="margin-bottom:12px;">סוג האקט</h2>
+    <div class="activity-grid" id="activity-grid"></div>
+
+    <div id="custom-activity-block" style="display:none;margin-top:14px;border-top:1px solid #0f3460;padding-top:12px;">
+      <label style="color:#aaa;font-size:0.88rem;display:block;margin-bottom:6px;">שם האקט</label>
+      <input type="text" id="input-custom-activity" placeholder="הכנס שם..." style="margin-bottom:12px;font-size:1rem;padding:10px;">
+      <label style="color:#aaa;font-size:0.88rem;display:block;margin-bottom:8px;">שיטת פעולה</label>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;">
+        <button class="act-btn active" id="mech-arrival" onclick="setCustomMechanic('arrival_order')">כמו סדרי הגעה</button>
+        <button class="act-btn" id="mech-tzukon"  onclick="setCustomMechanic('tzukon')">כמו צוקון</button>
+        <button class="act-btn" id="mech-bor"     onclick="setCustomMechanic('bor')">כמו חפירת בור</button>
+      </div>
+    </div>
+
+    <div id="num-rounds-row" style="display:none;margin-top:10px;">
+      <label style="color:#aaa;font-size:0.9rem;display:block;margin-bottom:6px;">מספר סיבובים באקט</label>
+      <input type="number" id="input-num-rounds" value="1" min="1" max="99" style="width:100px;padding:8px;font-size:1rem;margin-bottom:0;" oninput="updateScoringPreview()">
+    </div>
+  </div>
+
+  <div class="card">
+    <label style="color:#aaa;font-size:0.9rem;display:block;margin-bottom:6px;">ערך האקט (נקודות לראשון)</label>
+    <input type="number" id="input-activity-value" value="100" min="1" max="9999" oninput="updateScoringPreview()">
+    <p id="scoring-preview" style="color:#aaa;font-size:0.82rem;margin-top:2px;"></p>
+    <button class="btn-primary" onclick="startRound()">התחל אקט</button>
+  </div>
+
+  <div class="card">
+    <h2>ניקוד מצטבר</h2>
+    <div id="scoreboard-waiting"></div>
+  </div>
+
+  <div style="margin-top:16px;display:flex;gap:10px;">
+    <button class="btn-secondary" style="flex:1" onclick="leaveRoom()">עזוב חדר</button>
+    <button class="btn-secondary" style="flex:2;background:#2a1a3a;color:#cc88ff;" onclick="showSummary()">סיום גיבוש — דוח מפורט</button>
+  </div>
+  <div style="margin-top:10px;">
+    <button class="btn-secondary" style="width:100%;background:#1a2a1a;color:#88cc88;border:1px solid #2a5a2a;" onclick="showScreen('screen-help')">מדריך שימוש באפליקציה</button>
+  </div>
+</div>
+
+<!-- SCREEN: Summary Report -->
+<div id="screen-summary" class="screen">
+  <div class="no-print" style="display:flex;gap:10px;margin-bottom:16px;">
+    <button class="btn-secondary" onclick="showWaiting()">← חזור</button>
+    <button class="btn-primary" style="flex:1" onclick="window.print()">הדפס / שמור PDF</button>
+  </div>
+  <div id="summary-content"></div>
+</div>
+
+<!-- SCREEN: Active Round -->
+<div id="screen-round" class="screen">
+  <div class="top-bar">
+    <div>
+      <h1 style="margin:0;font-size:1.3rem;">סיבוב פעיל</h1>
+      <span class="activity-label" id="round-activity-label"></span>
+    </div>
+    <span id="ws-status" style="font-size:0.72rem;padding:3px 9px;border-radius:10px;background:#1a3a1a;color:#4aaa4a;">● מחובר</span>
+    <span class="round-badge" id="arrived-count">0 הגיעו</span>
+  </div>
+
+  <div class="card">
+    <div class="actions-row">
+      <button class="btn-warning" onclick="undoLast()">↩ בטל אחרון</button>
+      <button class="btn-danger"  onclick="endRound()">סגור סיבוב</button>
+    </div>
+    <div class="actions-row">
+      <button class="btn-secondary" onclick="clearActivePosition()">מחק ממיקום</button>
+      <button class="btn-secondary" style="background:#4a1515;color:#ffaaaa;" onclick="removeParticipant()">הסר מהתרגיל</button>
+      <button class="btn-secondary" style="background:#1a4a25;color:#aaffbb;" onclick="addParticipant()">הוסף מספר</button>
+      <button class="btn-secondary" style="background:#2a2a4a;color:#aaaaff;" onclick="compactPositions()">דחוף לראשון</button>
+    </div>
+
+    <div class="axis-header">
+      <span style="color:#aaa;font-size:0.88rem;">מקום פעיל:</span>
+      <span class="active-pos-badge" id="active-pos-display">1</span>
+      <button class="btn-secondary axis-nav" onclick="shiftActivePosition(-1)">◀</button>
+      <button class="btn-secondary axis-nav" onclick="shiftActivePosition(1)">▶</button>
+      <button class="btn-secondary axis-nav" id="dir-btn" onclick="toggleFillDirection()" style="margin-right:auto;font-size:0.82rem;padding:6px 10px;">מילוי → ימין</button>
+    </div>
+    <div id="pos-axis" class="pos-axis"></div>
+    <div id="num-grid" class="grid"></div>
+  </div>
+  <div class="card">
+    <label style="color:#aaa;font-size:0.85rem;display:block;margin-bottom:6px;">הערות לסיבוב</label>
+    <textarea id="notes-round" placeholder="הערות אופציונליות..." rows="2"
+      style="width:100%;background:#0f3460;border:1px solid #1a4a8a;border-radius:8px;color:#eee;padding:8px;font-size:0.9rem;font-family:Arial,sans-serif;resize:vertical;"></textarea>
+  </div>
+</div>
+
+<!-- SCREEN: Tzukon -->
+<div id="screen-tzukon" class="screen">
+  <div class="top-bar">
+    <div>
+      <h1 style="margin:0;font-size:1.3rem;">צוקון</h1>
+      <span class="activity-label" id="tzukon-activity-label"></span>
+    </div>
+    <span id="ws-status-tz" style="font-size:0.72rem;padding:3px 9px;border-radius:10px;background:#1a3a1a;color:#4aaa4a;">● מחובר</span>
+    <span class="round-badge" id="tzukon-count">0 סיבובים</span>
+  </div>
+
+  <div class="card">
+    <div class="actions-row" style="margin-bottom:12px;">
+      <button class="btn-warning" onclick="undoTzukon()">↩ בטל אחרון</button>
+      <button class="btn-danger"  onclick="endRound()">סגור אקט</button>
+    </div>
+    <div style="display:flex;align-items:center;gap:8px;margin-bottom:14px;flex-wrap:wrap;">
+      <span style="color:#aaa;font-size:0.88rem;">קפיצה:</span>
+      <button class="btn-secondary inc-btn active" id="inc-1"    onclick="setIncrement(1)">1</button>
+      <button class="btn-secondary inc-btn"        id="inc-0.5"  onclick="setIncrement(0.5)">½</button>
+      <button class="btn-secondary inc-btn"        id="inc-0.25" onclick="setIncrement(0.25)">¼</button>
+      <button id="lap-dir-btn" onclick="toggleLapDirection()"
+        style="margin-right:8px;padding:6px 14px;border-radius:8px;border:2px solid #27ae60;background:#0d2e1a;color:#4aaa4a;font-size:0.9rem;cursor:pointer;">
+        ➕ הוסף
+      </button>
+    </div>
+    <div id="tzukon-grid" class="tzukon-grid"></div>
+  </div>
+
+  <div class="card">
+    <h2>סיבובים נוכחיים</h2>
+    <ul id="lapboard" class="lapboard"><li class="empty-state" style="border:none">טרם נרשמו סיבובים</li></ul>
+  </div>
+  <div class="card">
+    <label style="color:#aaa;font-size:0.85rem;display:block;margin-bottom:6px;">הערות לאקט</label>
+    <textarea id="notes-tzukon" placeholder="הערות אופציונליות..." rows="2"
+      style="width:100%;background:#0f3460;border:1px solid #1a4a8a;border-radius:8px;color:#eee;padding:8px;font-size:0.9rem;font-family:Arial,sans-serif;resize:vertical;"></textarea>
+  </div>
+</div>
+
+<!-- SCREEN: Bor (חפירת בור) -->
+<div id="screen-bor" class="screen">
+  <div class="top-bar">
+    <div>
+      <h1 style="margin:0;font-size:1.3rem;">חפירת בור</h1>
+      <span class="activity-label" id="bor-activity-label"></span>
+    </div>
+    <span id="ws-status-bor" style="font-size:0.72rem;padding:3px 9px;border-radius:10px;background:#1a3a1a;color:#4aaa4a;">● מחובר</span>
+    <span class="round-badge" id="bor-count">0 דירגו</span>
+  </div>
+
+  <div class="card">
+    <div class="actions-row" style="margin-bottom:12px;">
+      <button class="btn-danger" onclick="endRound()">סגור אקט</button>
+    </div>
+    <div style="display:flex;align-items:center;gap:10px;margin-bottom:14px;flex-wrap:wrap;">
+      <span style="color:#aaa;font-size:0.88rem;">דירוג פעיל:</span>
+      <div class="rating-sel" id="rating-selector"></div>
+    </div>
+    <div id="bor-grid" class="grid"></div>
+  </div>
+
+  <div class="card">
+    <h2>דירוגים נוכחיים</h2>
+    <ul id="borboard" class="lapboard"><li class="empty-state" style="border:none">טרם נרשמו דירוגים</li></ul>
+  </div>
+  <div class="card">
+    <label style="color:#aaa;font-size:0.85rem;display:block;margin-bottom:6px;">הערות לאקט</label>
+    <textarea id="notes-bor" placeholder="הערות אופציונליות..." rows="2"
+      style="width:100%;background:#0f3460;border:1px solid #1a4a8a;border-radius:8px;color:#eee;padding:8px;font-size:0.9rem;font-family:Arial,sans-serif;resize:vertical;"></textarea>
+  </div>
+</div>
+
+<!-- SCREEN: Round Results -->
+<div id="screen-results" class="screen">
+  <div class="top-bar">
+    <h1 style="margin:0;font-size:1.3rem;">תוצאות</h1>
+    <span class="round-badge" id="results-round-badge"></span>
+  </div>
+
+  <div class="card">
+    <button class="btn-primary" id="btn-next-action" onclick="onNextAction()">המשך ▶</button>
+  </div>
+  <div class="card">
+    <h2>נקודות הסיבוב</h2>
+    <div id="round-results-table"></div>
+  </div>
+  <div class="card">
+    <h2>ניקוד מצטבר</h2>
+    <div id="scoreboard-results"></div>
+  </div>
+</div>
+
+<!-- SCREEN: Help -->
+<div id="screen-help" class="screen">
+  <div style="display:flex;align-items:center;gap:12px;margin-bottom:20px;">
+    <button class="btn-secondary" onclick="showWaiting()">← חזור</button>
+    <h1 style="margin:0;font-size:1.4rem;">מדריך שימוש</h1>
+  </div>
+
+  <div class="card">
+    <h2>כניסה לחדר</h2>
+    <p style="color:#aaa;margin-bottom:10px;">האפליקציה עובדת בחדרים — כל קבוצה מגבשים עובדת בחדר משלה.</p>
+    <div class="help-row"><span class="help-btn-tag">צור חדר</span><span>מגבש ראשי יוצר חדר חדש ומזין את מספר המשתתפים בקבוצה. מקבל קוד בן 4 ספרות.</span></div>
+    <div class="help-row"><span class="help-btn-tag">הצטרף לחדר</span><span>מגבש נוסף מכניס את הקוד ומצטרף. שניהם רואים ומעדכנים בזמן אמת — אפשר לחלק עבודה (אחד מהתחלה, השני מהסוף).</span></div>
+    <div class="help-example">דוגמה: 2 מגבשים — אחד מציב מקומות 1–6, השני 7–12, שניהם רואים את הציר מתמלא.</div>
+  </div>
+
+  <div class="card">
+    <h2>הגדרת אקט לפני תחילה</h2>
+    <div class="help-row"><span class="help-btn-tag">סוג האקט</span><span>בחר אחד מ-4 האקטים: סדרי הגעה ריצה, צוקון, זחילות משולב, חפירת בור.</span></div>
+    <div class="help-row"><span class="help-btn-tag">ערך האקט</span><span>כמה נקודות האקט הזה שווה. מקום ראשון מקבל את המלא, מקום שני מקבל פחות לפי מספר המשתתפים.</span></div>
+    <div class="help-row"><span class="help-btn-tag">מספר סיבובים</span><span>רק בסדרי הגעה — כמה סיבובים יש באקט. הניקוד מתחלק ביניהם, כך שמי שמגיע ראשון בכולם מקבל את מלוא הנקודות.</span></div>
+    <div class="help-example">דוגמה: אקט = 100 נק', 10 משתתפים → מקום 1 = 100, מקום 2 = 90, מקום 3 = 80... מקום 10 = 10.</div>
+    <div class="help-example">דוגמה: 100 נק', 10 סיבובים, 10 משתתפים → כל סיבוב שווה 10 נק'. מקום ראשון בסיבוב = 10, שני = 9...</div>
+  </div>
+
+  <div class="card">
+    <h2>אקט: סדרי הגעה ריצה</h2>
+    <p style="color:#aaa;margin-bottom:10px;">מציב מיקום לכל משתתף לפי סדר הגעתו.</p>
+    <div class="help-row"><span class="help-btn-tag">ציר מיקומים</span><span>שורה של תאים ממוספרים. התא הצהוב = המיקום הפעיל שאליו ילך המשתתף הבא שתלחץ עליו.</span></div>
+    <div class="help-row"><span class="help-btn-tag">◀ ▶</span><span>מזיזים את המיקום הפעיל ימינה או שמאלה.</span></div>
+    <div class="help-row"><span class="help-btn-tag">מילוי → ימין / ← שמאל</span><span>לאחר כל הקצאה הסמן יזוז אוטומטית לכיוון שבחרת. לחץ להחלפת כיוון.</span></div>
+    <div class="help-row"><span class="help-btn-tag">כפתורי מספרים</span><span>לחץ על מספר משתתף — הוא נכנס למיקום הפעיל ומוצג בירוק עם מספר מקומו. לחיצה שנייה על מספר ירוק מעביר את הסמן למיקומו.</span></div>
+    <div class="help-row"><span class="help-btn-tag">↩ בטל אחרון</span><span>מסיר את ההקצאה האחרונה שבוצעה ומחזיר את הסמן לאותו מיקום.</span></div>
+    <div class="help-row"><span class="help-btn-tag">מחק ממיקום</span><span>מרוקן את המיקום הפעיל (המשתתף חוזר להיות "לא הוקצה").</span></div>
+    <div class="help-row"><span class="help-btn-tag">הסר מהתרגיל</span><span>מסיר משתתף לגמרי מהקבוצה — לא יופיע יותר, לא יחשב בניקוד ולא ייחשב ב-N לחישוב הנקודות.</span></div>
+    <div class="help-row"><span class="help-btn-tag">הוסף מספר</span><span>מוסיף משתתף חדש לרשימה (למשל אם הצטרף מישהו באמצע). מגדיל את ה-N.</span></div>
+    <div class="help-row"><span class="help-btn-tag">דחוף לראשון</span><span>ממיין מחדש את כל ההקצאות ברצף רצוף מהמיקום הראשון — שימושי אם יש חורים בציר.</span></div>
+    <div class="help-example">דוגמה: 5 מגיעים מתוך 10 → N=10, מקום 1 = 100 נק', מקום 5 = 60 נק'. 5 שלא הגיעו = 0.</div>
+  </div>
+
+  <div class="card">
+    <h2>אקט: צוקון / זחילות משולב</h2>
+    <p style="color:#aaa;margin-bottom:10px;">סופר סיבובים לכל משתתף. מי שצבר הכי הרבה מנצח.</p>
+    <div class="help-row"><span class="help-btn-tag">1 / ½ / ¼</span><span>בחר גודל הקפיצה — כל לחיצה על משתתף תוסיף כמות זו לסיבוביו.</span></div>
+    <div class="help-row"><span class="help-btn-tag">➕ הוסף / ➖ הפחת</span><span>מחליף מצב — הפחת מאפשר להוריד סיבובים ממשתתף (אם נרשם בטעות). לחץ שוב לחזרה להוספה.</span></div>
+    <div class="help-row"><span class="help-btn-tag">כפתורי משתתפים</span><span>כל כפתור מציג את מספר המשתתף ומתחתיו מספר הסיבובים שלו. לחץ להוספה/הפחתה לפי המצב הנבחר.</span></div>
+    <div class="help-row"><span class="help-btn-tag">↩ בטל אחרון</span><span>מבטל את הפעולה האחרונה שבוצעה (הוספה או הפחתה).</span></div>
+    <div class="help-row"><span class="help-btn-tag">סיבובים נוכחיים</span><span>רשימה מיון לפי מספר סיבובים — מי שמוביל מופיע ראשון.</span></div>
+    <div class="help-example">דוגמה: 10 משתתפים, אקט 100 נק'. בסוף: 1 סיבוב לכל אחד. מקום 1 = 100, מקום 2 = 90... מקום 10 = 10.</div>
+  </div>
+
+  <div class="card">
+    <h2>אקט: חפירת בור</h2>
+    <p style="color:#aaa;margin-bottom:10px;">המגבש נותן לכל משתתף דירוג מ-1 עד 10 לפי איכות הבור שלו.</p>
+    <div class="help-row"><span class="help-btn-tag">1–10 (דירוג פעיל)</span><span>בחר את הדירוג שרוצים לתת, ואז לחץ על כפתור המשתתף. הדירוג יוצג בכפתורו.</span></div>
+    <div class="help-row"><span class="help-btn-tag">כפתורי משתתפים</span><span>לחיצה תמיד מקצה את הדירוג הפעיל — אפשר לשנות דירוג בכל שלב.</span></div>
+    <div class="help-row"><span class="help-btn-tag">תיקו</span><span>משתתפים עם אותו דירוג מקבלים את הניקוד של הדרגה הגבוהה ביניהם. הדרגות הבאות מדלגות.</span></div>
+    <div class="help-example">דוגמה: 10 משתתפים, 100 נק'. 3 קיבלו דירוג 8 (מקומות 2–4) → כולם מקבלים 90. המקום הבא מקבל 60.</div>
+  </div>
+
+  <div class="card">
+    <h2>אקט מותאם אישית</h2>
+    <p style="color:#aaa;margin-bottom:10px;">מאפשר להגדיר אקט עם שם חופשי ולבחור איך הוא יעבוד.</p>
+    <div class="help-row"><span class="help-btn-tag">שם האקט</span><span>הכנס שם חופשי שיופיע בדוחות ובסיכום (לדוגמה: "קרב מגע", "זריקת כדור").</span></div>
+    <div class="help-row"><span class="help-btn-tag">כמו סדרי הגעה</span><span>ממשק ציר מיקומים — מציב כל משתתף במקום לפי סדר הגעתו. ניתן לבחור גם כמה סיבובים.</span></div>
+    <div class="help-row"><span class="help-btn-tag">כמו צוקון</span><span>ממשק ספירת סיבובים — לוחץ על כל משתתף להוספת חצי, רבע, או סיבוב שלם.</span></div>
+    <div class="help-row"><span class="help-btn-tag">כמו חפירת בור</span><span>ממשק דירוג — נותן לכל משתתף ציון 1 עד 10. תיקו → אותו ניקוד לכולם.</span></div>
+    <div class="help-example">דוגמה: אקט "קרב מגע" עם מנגנון "כמו חפירת בור" — שופט נותן לכל לוחם ציון 1–10 והאפליקציה מחשבת נקודות אוטומטית.</div>
+  </div>
+
+  <div class="card">
+    <h2>סיום גיבוש — דוח מפורט</h2>
+    <div class="help-row"><span class="help-btn-tag">סיום גיבוש</span><span>יוצר דוח מלא הכולל: טבלת ניקוד סופית, גרף עמודות צבעוני לפי אקטים, ופירוט כל מקצה עם התוצאות.</span></div>
+    <div class="help-row"><span class="help-btn-tag">הדפס / שמור PDF</span><span>שומר את הדוח כ-PDF. רק דף הדוח מודפס — שאר המסכים לא מופיעים.</span></div>
+    <div class="help-row"><span class="help-btn-tag">הערות</span><span>בכל סיבוב ניתן לכתוב הערות חופשיות. הן יופיעו בדוח מתחת לתוצאות של אותו מקצה.</span></div>
+  </div>
+</div>
+
+<script>
+const ACTIVITIES = [
+  'סדרי הגעה ריצה',
+  'צוקון',
+  'זחילות משולב',
+  'חפירת בור',
+  'מותאם אישית',
+];
+
+const TZUKON_ACTIVITIES = new Set(['צוקון', 'זחילות משולב']);
+
+let state = {
+  roomCode: '',
+  activityType: ACTIVITIES[0],
+  participants: 0,
+  allParticipants: [],
+  excluded: new Set(),
+  scores: {},
+  roundCount: 0,
+  positions: {},
+  assignmentOrder: [],
+  activePosition: 1,
+  fillDirection: 1,
+  scoringMode: 'arrivals',
+  currentRoundType: 'arrival_order',
+  customActivityMechanic: 'arrival_order',
+  currentActivity: '',
+  activityValue: 100,
+  numRounds: 1,
+  roundNum: 1,
+  activityDone: true,
+  laps: {},
+  lapIncrement: 1,
+  lapDirection: 1,
+  ratings: {},
+  activeRating: 5,
+};
+
+let ws = null;
+
+// ---- WebSocket ----
+
+function connectWebSocket() {
+  if (ws && ws.readyState === WebSocket.OPEN) return;
+  const proto = location.protocol === 'https:' ? 'wss:' : 'ws:';
+  ws = new WebSocket(`${proto}//${location.host}/ws/${state.roomCode}`);
+  ws.onopen = () => setWsStatus(true);
+  ws.onclose = () => { setWsStatus(false); setTimeout(connectWebSocket, 2000); };
+  ws.onerror = () => setWsStatus(false);
+  ws.onmessage = (e) => handleWsMessage(JSON.parse(e.data));
+}
+
+function setWsStatus(ok) {
+  ['ws-status', 'ws-status-tz', 'ws-status-bor'].forEach(id => {
+    const el = document.getElementById(id);
+    if (!el) return;
+    el.textContent = ok ? '● מחובר' : '○ מנותק';
+    el.style.background = ok ? '#1a3a1a' : '#3a1a1a';
+    el.style.color = ok ? '#4aaa4a' : '#aa4a4a';
+  });
+}
+
+function handleWsMessage(msg) {
+  if (msg.type === 'position_update') {
+    applyRoundState(msg.positions, msg.assignment_order);
+  } else if (msg.type === 'lap_update') {
+    state.laps = {};
+    for (const [k, v] of Object.entries(msg.laps)) state.laps[parseInt(k)] = v;
+    renderTzukonGrid();
+    renderLapboard();
+  } else if (msg.type === 'rating_update') {
+    state.ratings = {};
+    for (const [k, v] of Object.entries(msg.ratings)) state.ratings[parseInt(k)] = v;
+    renderBorGrid();
+    renderBorBoard();
+  } else if (msg.type === 'round_started') {
+    const rt = msg.round_type || 'arrival_order';
+    const activeScreen = document.querySelector('.screen.active')?.id;
+    const targetScreen = rt === 'tzukon' ? 'screen-tzukon' : rt === 'bor' ? 'screen-bor' : 'screen-round';
+    if (activeScreen !== targetScreen) {
+      state.currentRoundType = rt;
+      state.currentActivity = msg.activity || '';
+      state.activityDone = false;
+      enterRoundScreen(rt, msg.activity || '', msg.round_num || 1, msg.num_rounds || 1);
+    }
+  } else if (msg.type === 'round_ended') {
+    state.roundCount++;
+    state.scores = msg.scores;
+    state.activityDone = msg.activity_done;
+    const badge = `${state.currentActivity} — סיבוב ${msg.round_num}/${msg.num_rounds}`;
+    document.getElementById('results-round-badge').textContent = badge;
+    const btn = document.getElementById('btn-next-action');
+    btn.textContent = msg.activity_done ? 'חזור להמתנה ▶' : `סיבוב ${msg.round_num + 1}/${msg.num_rounds} ▶`;
+    if (msg.round_type === 'tzukon') {
+      renderTzukonResults(msg.sorted_laps, msg.round_scores);
+    } else if (msg.round_type === 'bor') {
+      renderBorResults(msg.sorted_ratings, msg.round_scores);
+    } else {
+      renderRoundResults(msg.sorted_positions, msg.round_scores);
+    }
+    renderScoreboard('scoreboard-results', state.scores);
+    showScreen('screen-results');
+  } else if (msg.type === 'session_created') {
+    initLocalSession(msg.participants);
+    showWaiting();
+  }
+}
+
+// ---- Activity selector ----
+
+function buildActivityGrid() {
+  const grid = document.getElementById('activity-grid');
+  grid.innerHTML = '';
+  ACTIVITIES.forEach(act => {
+    const btn = document.createElement('button');
+    btn.className = 'act-btn' + (act === state.activityType ? ' active' : '');
+    btn.textContent = act;
+    btn.onclick = () => selectActivity(act);
+    grid.appendChild(btn);
+  });
+  const isCustom = state.activityType === 'מותאם אישית';
+  document.getElementById('custom-activity-block').style.display = isCustom ? 'block' : 'none';
+  const isArrival = state.activityType === 'סדרי הגעה ריצה' ||
+    (isCustom && state.customActivityMechanic === 'arrival_order');
+  document.getElementById('num-rounds-row').style.display = isArrival ? 'block' : 'none';
+  updateScoringPreview();
+}
+
+function selectActivity(act) {
+  state.activityType = act;
+  document.querySelectorAll('#activity-grid .act-btn').forEach(b =>
+    b.classList.toggle('active', b.textContent === act)
+  );
+  const isCustom = act === 'מותאם אישית';
+  document.getElementById('custom-activity-block').style.display = isCustom ? 'block' : 'none';
+  const isArrival = act === 'סדרי הגעה ריצה' || (isCustom && state.customActivityMechanic === 'arrival_order');
+  document.getElementById('num-rounds-row').style.display = isArrival ? 'block' : 'none';
+  updateScoringPreview();
+}
+
+function setCustomMechanic(mechanic) {
+  state.customActivityMechanic = mechanic;
+  ['arrival_order', 'tzukon', 'bor'].forEach(m => {
+    const id = { arrival_order: 'mech-arrival', tzukon: 'mech-tzukon', bor: 'mech-bor' }[m];
+    document.getElementById(id).classList.toggle('active', m === mechanic);
+  });
+  document.getElementById('num-rounds-row').style.display =
+    mechanic === 'arrival_order' ? 'block' : 'none';
+  updateScoringPreview();
+}
+
+function getResolvedActivity() {
+  if (state.activityType === 'מותאם אישית') {
+    return document.getElementById('input-custom-activity').value.trim() || 'מותאם אישית';
+  }
+  return state.activityType;
+}
+
+function getResolvedRoundType() {
+  if (state.activityType === 'מותאם אישית') return state.customActivityMechanic;
+  if (TZUKON_ACTIVITIES.has(state.activityType)) return 'tzukon';
+  if (state.activityType === 'חפירת בור') return 'bor';
+  return 'arrival_order';
+}
+
+// ---- API helper ----
+
+async function api(method, path, body) {
+  const opts = { method, headers: { 'Content-Type': 'application/json' } };
+  if (body !== undefined) opts.body = JSON.stringify(body);
+  const res = await fetch(path, opts);
+  const data = await res.json();
+  if (!res.ok) { alert(data.detail || 'שגיאה'); throw new Error(data.detail); }
+  return data;
+}
+
+function roomApi(method, suffix, body) {
+  return api(method, `/api/rooms/${state.roomCode}${suffix}`, body);
+}
+
+// ---- Room management ----
+
+async function createRoom() {
+  const n = parseInt(document.getElementById('input-participants').value);
+  if (!n || n < 1) { alert('הכנס מספר תקין'); return; }
+  const room = await api('POST', '/api/rooms');
+  state.roomCode = room.code;
+  await roomApi('POST', '/setup', { participants: n });
+  initLocalSession(n);
+  connectWebSocket();
+  showWaiting();
+}
+
+async function joinRoom() {
+  const code = document.getElementById('input-code').value.trim();
+  if (!code) { alert('הכנס קוד חדר'); return; }
+  const data = await api('POST', `/api/rooms/${code}/join`);
+  state.roomCode = code;
+  initLocalSession(data.participants);
+  state.scores = data.scores;
+  state.roundCount = data.round_count;
+  connectWebSocket();
+  showWaiting();
+}
+
+function initLocalSession(n) {
+  state.participants = n;
+  state.allParticipants = Array.from({ length: n }, (_, i) => i + 1);
+  state.excluded = new Set();
+  if (Object.keys(state.scores).length === 0) {
+    state.scores = {};
+    for (let i = 1; i <= n; i++) state.scores[i] = 0;
+  }
+  state.roundCount = 0;
+}
+
+function leaveRoom() {
+  if (!confirm('לעזוב את החדר?')) return;
+  if (ws) { ws.onclose = null; ws.close(); ws = null; }
+  state.roomCode = '';
+  showScreen('screen-landing');
+}
+
+// ---- Screens ----
+
+function showScreen(id) {
+  document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+  document.getElementById(id).classList.add('active');
+  window.scrollTo(0, 0);
+}
+
+function showWaiting() {
+  document.getElementById('round-count-badge').textContent = `סיבוב ${state.roundCount}`;
+  document.getElementById('room-code-badge').textContent = state.roomCode;
+  renderScoreboard('scoreboard-waiting', state.scores);
+  buildActivityGrid();
+  showScreen('screen-waiting');
+}
+
+function leaveRoom_confirm() {
+  if (!confirm('לעזוב את החדר?')) return;
+  showScreen('screen-landing');
+}
+
+// ---- Scoring ----
+
+function activeCount() {
+  return state.allParticipants.filter(n => !state.excluded.has(n)).length;
+}
+
+function updateScoringPreview() {
+  const el = document.getElementById('scoring-preview');
+  if (!el) return;
+  const val = parseInt(document.getElementById('input-activity-value')?.value) || 100;
+  const n = activeCount() || 10;
+  const step = +(val / n).toFixed(2);
+  const isArrival = getResolvedRoundType() === 'arrival_order';
+  const rounds = isArrival ? (parseInt(document.getElementById('input-num-rounds')?.value) || 1) : 1;
+  const perRound = isArrival ? +(val / rounds).toFixed(2) : val;
+  const perRoundStep = +(perRound / n).toFixed(2);
+  if (isArrival) {
+    el.textContent = `${rounds} סיבובים × ${perRound} נק' | מקום 1 בסיבוב = ${perRound} נק', מקום 2 = ${+(perRound - perRoundStep).toFixed(2)}...`;
+  } else {
+    el.textContent = `מקום 1 = ${val} נק', מקום 2 = ${+(val - step).toFixed(2)}, מקום 3 = ${+(val - 2 * step).toFixed(2)}...`;
+  }
+}
+
+// ---- Round ----
+
+function setRoundActivityLabel(activity) {
+  const el = document.getElementById('round-activity-label');
+  el.textContent = activity || '';
+  el.style.display = activity ? 'inline-block' : 'none';
+}
+
+async function startRound() {
+  const activity = getResolvedActivity();
+  const round_type = getResolvedRoundType();
+  const activity_value = parseInt(document.getElementById('input-activity-value').value) || 100;
+  const num_rounds = round_type === 'arrival_order'
+    ? (parseInt(document.getElementById('input-num-rounds').value) || 1)
+    : 1;
+  const data = await roomApi('POST', '/round/start', { activity, round_type, activity_value, num_rounds });
+  state.currentRoundType = round_type;
+  state.currentActivity = activity;
+  state.activityValue = activity_value;
+  state.numRounds = data.num_rounds;
+  state.roundNum = data.round_num;
+  state.activityDone = false;
+  enterRoundScreen(round_type, activity, data.round_num, data.num_rounds);
+}
+
+async function startNextRound() {
+  const data = await roomApi('POST', '/round/start', {
+    activity: state.currentActivity,
+    round_type: state.currentRoundType,
+    activity_value: state.activityValue,
+    num_rounds: state.numRounds,
+  });
+  state.roundNum = data.round_num;
+  enterRoundScreen(state.currentRoundType, state.currentActivity, data.round_num, data.num_rounds);
+}
+
+function enterRoundScreen(round_type, activity, roundNum, numRounds) {
+  ['notes-round', 'notes-tzukon', 'notes-bor'].forEach(id => {
+    const el = document.getElementById(id);
+    if (el) el.value = '';
+  });
+  if (round_type === 'tzukon') {
+    state.laps = {};
+    state.lapIncrement = 1;
+    state.lapDirection = 1;
+    setIncrement(1);
+    document.getElementById('lap-dir-btn').textContent = '➕ הוסף';
+    document.getElementById('lap-dir-btn').style.borderColor = '#27ae60';
+    document.getElementById('lap-dir-btn').style.color = '#4aaa4a';
+    document.getElementById('lap-dir-btn').style.background = '#0d2e1a';
+    const lbl = document.getElementById('tzukon-activity-label');
+    lbl.textContent = activity + (numRounds > 1 ? ` (${roundNum}/${numRounds})` : '');
+    lbl.style.display = 'inline-block';
+    renderTzukonGrid();
+    renderLapboard();
+    showScreen('screen-tzukon');
+  } else if (round_type === 'bor') {
+    state.ratings = {};
+    state.activeRating = 5;
+    const lbl = document.getElementById('bor-activity-label');
+    lbl.textContent = activity;
+    lbl.style.display = 'inline-block';
+    buildBorRatingSelector();
+    renderBorGrid();
+    renderBorBoard();
+    showScreen('screen-bor');
+  } else {
+    state.positions = {};
+    state.assignmentOrder = [];
+    state.activePosition = 1;
+    buildGrid();
+    renderPositionAxis();
+    updateArrivedCount();
+    const label = activity + (numRounds > 1 ? ` — סיבוב ${roundNum}/${numRounds}` : '');
+    setRoundActivityLabel(label);
+    showScreen('screen-round');
+  }
+}
+
+function onNextAction() {
+  if (state.activityDone) {
+    showWaiting();
+  } else {
+    startNextRound();
+  }
+}
+
+async function endRound() {
+  const rt = state.currentRoundType;
+  if (rt === 'tzukon' && Object.keys(state.laps).length === 0 && !confirm('לא נרשמו סיבובים, לסגור?')) return;
+  if (rt === 'bor' && Object.keys(state.ratings).length === 0 && !confirm('לא נרשמו דירוגים, לסגור?')) return;
+  if (rt === 'arrival_order' && Object.keys(state.positions).length === 0 && !confirm('לא הוגדר אף מיקום, לסגור?')) return;
+  const notesId = { tzukon: 'notes-tzukon', bor: 'notes-bor', arrival_order: 'notes-round' }[rt];
+  const notes = (document.getElementById(notesId)?.value || '').trim();
+  const data = await roomApi('POST', '/round/end', { n_participants: activeCount(), notes });
+  state.roundCount++;
+  state.scores = data.scores;
+  state.activityDone = data.activity_done;
+  const badge = `${state.currentActivity} — סיבוב ${data.round_num}/${data.num_rounds}`;
+  document.getElementById('results-round-badge').textContent = badge;
+  const btn = document.getElementById('btn-next-action');
+  btn.textContent = data.activity_done ? 'חזור להמתנה ▶' : `סיבוב ${data.round_num + 1}/${data.num_rounds} ▶`;
+  if (rt === 'tzukon') {
+    renderTzukonResults(data.sorted_laps, data.round_scores);
+  } else if (rt === 'bor') {
+    renderBorResults(data.sorted_ratings, data.round_scores);
+  } else {
+    renderRoundResults(data.sorted_positions, data.round_scores);
+  }
+  renderScoreboard('scoreboard-results', state.scores);
+  showScreen('screen-results');
+}
+
+// ---- Position axis ----
+
+function renderPositionAxis() {
+  const axis = document.getElementById('pos-axis');
+  axis.innerHTML = '';
+  for (let i = 1; i <= activeCount(); i++) {
+    const participant = state.positions[i];
+    const slot = document.createElement('div');
+    slot.className = 'pos-slot' + (participant ? ' filled' : '') + (i === state.activePosition ? ' active' : '');
+    slot.innerHTML = `<span class="slot-num">#${i}</span><span class="slot-val">${participant || '—'}</span>`;
+    slot.onclick = () => setActivePosition(i);
+    axis.appendChild(slot);
+  }
+  const activeEl = axis.children[state.activePosition - 1];
+  if (activeEl) activeEl.scrollIntoView({ inline: 'center', block: 'nearest', behavior: 'smooth' });
+}
+
+function setActivePosition(pos) {
+  state.activePosition = pos;
+  document.getElementById('active-pos-display').textContent = pos;
+  renderPositionAxis();
+}
+
+function shiftActivePosition(delta) {
+  setActivePosition(Math.max(1, Math.min(activeCount(), state.activePosition + delta)));
+}
+
+function advanceToNextEmpty() {
+  const next = state.activePosition + state.fillDirection;
+  if (next >= 1 && next <= activeCount()) setActivePosition(next);
+}
+
+function toggleFillDirection() {
+  state.fillDirection = state.fillDirection === 1 ? -1 : 1;
+  document.getElementById('dir-btn').textContent =
+    state.fillDirection === 1 ? 'מילוי → ימין' : 'מילוי ← שמאל';
+}
+
+// ---- Grid & assignment ----
+
+function buildGrid() {
+  const grid = document.getElementById('num-grid');
+  grid.innerHTML = '';
+  for (const i of state.allParticipants) {
+    if (state.excluded.has(i)) continue;
+    const btn = document.createElement('button');
+    btn.className = 'num-btn';
+    btn.id = `btn-${i}`;
+    btn.innerHTML = `<span>${i}</span>`;
+    btn.onclick = () => registerArrival(i);
+    grid.appendChild(btn);
+  }
+}
+
+async function registerArrival(number) {
+  const existingPos = Object.entries(state.positions).find(([, v]) => v === number);
+  if (existingPos) { setActivePosition(parseInt(existingPos[0])); return; }
+  try {
+    const data = await roomApi('POST', '/round/assign', { position: state.activePosition, participant: number });
+    applyRoundState(data.positions, data.assignment_order);
+    advanceToNextEmpty();
+  } catch {}
+}
+
+async function undoLast() {
+  if (!state.assignmentOrder.length) return;
+  try {
+    const data = await roomApi('POST', '/round/undo');
+    applyRoundState(data.positions, data.assignment_order);
+    setActivePosition(data.removed_position);
+  } catch {}
+}
+
+async function clearActivePosition() {
+  const participant = state.positions[state.activePosition];
+  if (!participant) { alert('המיקום הפעיל ריק'); return; }
+  try {
+    const data = await roomApi('POST', `/round/clear/${state.activePosition}`);
+    applyRoundState(data.positions, data.assignment_order);
+  } catch {}
+}
+
+async function removeParticipant() {
+  const atPos = state.positions[state.activePosition];
+  let number;
+  if (atPos) {
+    if (!confirm(`להסיר את מספר ${atPos} מהתרגיל לגמרי?`)) return;
+    number = atPos;
+  } else {
+    const input = prompt('הכנס מספר להסרה מהתרגיל:');
+    number = parseInt(input);
+    if (!number || isNaN(number)) return;
+  }
+  const assignedEntry = Object.entries(state.positions).find(([, v]) => v === number);
+  if (assignedEntry) {
+    try {
+      const data = await roomApi('POST', `/round/clear/${assignedEntry[0]}`);
+      applyRoundState(data.positions, data.assignment_order);
+    } catch { return; }
+  }
+  state.excluded.add(number);
+  const btn = document.getElementById(`btn-${number}`);
+  if (btn) btn.remove();
+  renderPositionAxis();
+}
+
+function addParticipant() {
+  const input = prompt('הכנס מספר חדש להוספה לרשימה:');
+  const number = parseInt(input);
+  if (!number || isNaN(number) || number < 1) return;
+  if (state.excluded.has(number)) {
+    state.excluded.delete(number);
+  } else if (state.allParticipants.includes(number)) {
+    alert(`מספר ${number} כבר קיים ברשימה`); return;
+  } else {
+    state.allParticipants.push(number);
+    state.allParticipants.sort((a, b) => a - b);
+  }
+  buildGrid();
+  applyRoundState(state.positions, state.assignmentOrder);
+  renderPositionAxis();
+}
+
+async function compactPositions() {
+  if (!Object.keys(state.positions).length) return;
+  const data = await roomApi('POST', '/round/compact');
+  applyRoundState(data.positions, data.assignment_order);
+  const filled = Object.keys(state.positions).length;
+  setActivePosition(Math.min(filled + 1, activeCount()));
+}
+
+function applyRoundState(positions, order) {
+  state.positions = {};
+  for (const [k, v] of Object.entries(positions)) state.positions[parseInt(k)] = v;
+  state.assignmentOrder = order;
+  for (const i of state.allParticipants) {
+    const btn = document.getElementById(`btn-${i}`);
+    if (!btn) continue;
+    const assignedEntry = Object.entries(state.positions).find(([, v]) => v === i);
+    if (assignedEntry) {
+      btn.classList.add('assigned');
+      btn.innerHTML = `<span>${i}</span><span class="place-label">#${assignedEntry[0]}</span>`;
+    } else {
+      btn.classList.remove('assigned');
+      btn.innerHTML = `<span>${i}</span>`;
+    }
+  }
+  renderPositionAxis();
+  updateArrivedCount();
+}
+
+function updateArrivedCount() {
+  document.getElementById('arrived-count').textContent = `${Object.keys(state.positions).length} הגיעו`;
+}
+
+// ---- Tzukon ----
+
+function setIncrement(val) {
+  state.lapIncrement = val;
+  ['1', '0.5', '0.25'].forEach(v => {
+    document.getElementById(`inc-${v}`).classList.toggle('active', parseFloat(v) === val);
+  });
+}
+
+function toggleLapDirection() {
+  state.lapDirection = state.lapDirection === 1 ? -1 : 1;
+  const btn = document.getElementById('lap-dir-btn');
+  if (state.lapDirection === 1) {
+    btn.textContent = '➕ הוסף';
+    btn.style.borderColor = '#27ae60'; btn.style.color = '#4aaa4a'; btn.style.background = '#0d2e1a';
+  } else {
+    btn.textContent = '➖ הפחת';
+    btn.style.borderColor = '#c0392b'; btn.style.color = '#ff8888'; btn.style.background = '#2e0d0d';
+  }
+}
+
+async function addLap(participant) {
+  const increment = state.lapIncrement * state.lapDirection;
+  try {
+    const data = await roomApi('POST', '/round/lap', { participant, increment });
+    state.laps = {};
+    for (const [k, v] of Object.entries(data.laps)) state.laps[parseInt(k)] = v;
+    renderTzukonGrid();
+    renderLapboard();
+  } catch {}
+}
+
+async function undoTzukon() {
+  try {
+    const data = await roomApi('POST', '/round/lap/undo');
+    state.laps = {};
+    for (const [k, v] of Object.entries(data.laps)) state.laps[parseInt(k)] = v;
+    renderTzukonGrid();
+    renderLapboard();
+  } catch {}
+}
+
+function renderTzukonGrid() {
+  const grid = document.getElementById('tzukon-grid');
+  grid.innerHTML = '';
+  for (const i of state.allParticipants) {
+    if (state.excluded.has(i)) continue;
+    const laps = state.laps[i] || 0;
+    const btn = document.createElement('button');
+    btn.className = 'tzukon-btn' + (laps > 0 ? ' has-laps' : '');
+    btn.innerHTML = `<span class="tz-num">${i}</span><span class="tz-laps">${laps > 0 ? laps : '—'}</span><span class="tz-label">סיבובים</span>`;
+    btn.onclick = () => addLap(i);
+    grid.appendChild(btn);
+  }
+}
+
+function renderLapboard() {
+  const el = document.getElementById('lapboard');
+  const entries = Object.entries(state.laps)
+    .map(([p, l]) => [parseInt(p), l])
+    .sort((a, b) => b[1] - a[1] || a[0] - b[0]);
+  if (entries.length === 0) {
+    el.innerHTML = '<li class="empty-state" style="border:none">טרם נרשמו סיבובים</li>';
+    document.getElementById('tzukon-count').textContent = '0 סיבובים';
+    return;
+  }
+  el.innerHTML = entries.map(([p, l], i) =>
+    `<li><span>${i + 1}. מספר <strong>${p}</strong></span><span>${l} סיבובים</span></li>`
+  ).join('');
+  const total = entries.reduce((s, [, l]) => s + l, 0);
+  document.getElementById('tzukon-count').textContent = `${total} סיבובים`;
+}
+
+function renderTzukonResults(sortedLaps, roundScores) {
+  const el = document.getElementById('round-results-table');
+  if (!sortedLaps || sortedLaps.length === 0) {
+    el.innerHTML = '<p class="empty-state">לא נרשמו סיבובים</p>'; return;
+  }
+  let html = '<table><thead><tr><th>מקום</th><th>מספר</th><th>סיבובים</th><th>נקודות</th></tr></thead><tbody>';
+  sortedLaps.forEach(([participant, laps], idx) => {
+    html += `<tr><td>${idx + 1}</td><td>${participant}</td><td>${laps}</td><td>+${roundScores[participant] || 0}</td></tr>`;
+  });
+  el.innerHTML = html + '</tbody></table>';
+}
+
+// ---- Bor (חפירת בור) ----
+
+function buildBorRatingSelector() {
+  const sel = document.getElementById('rating-selector');
+  sel.innerHTML = '';
+  for (let i = 1; i <= 10; i++) {
+    const btn = document.createElement('button');
+    btn.textContent = i;
+    btn.className = i === state.activeRating ? 'active' : '';
+    btn.onclick = () => setActiveRating(i);
+    sel.appendChild(btn);
+  }
+}
+
+function setActiveRating(val) {
+  state.activeRating = val;
+  document.querySelectorAll('#rating-selector button').forEach((btn, i) => {
+    btn.classList.toggle('active', i + 1 === val);
+  });
+}
+
+async function assignRating(participant) {
+  try {
+    const data = await roomApi('POST', '/round/rating', { participant, rating: state.activeRating });
+    state.ratings = {};
+    for (const [k, v] of Object.entries(data.ratings)) state.ratings[parseInt(k)] = v;
+    renderBorGrid();
+    renderBorBoard();
+  } catch {}
+}
+
+async function clearBorRating(participant) {
+  try {
+    const data = await roomApi('POST', `/round/rating/clear/${participant}`);
+    state.ratings = {};
+    for (const [k, v] of Object.entries(data.ratings)) state.ratings[parseInt(k)] = v;
+    renderBorGrid();
+    renderBorBoard();
+  } catch {}
+}
+
+function renderBorGrid() {
+  const grid = document.getElementById('bor-grid');
+  grid.innerHTML = '';
+  for (const i of state.allParticipants) {
+    if (state.excluded.has(i)) continue;
+    const rating = state.ratings[i];
+    const btn = document.createElement('button');
+    btn.className = 'bor-btn' + (rating !== undefined ? ' rated' : '');
+    btn.innerHTML = `<span class="bor-num">${i}</span><span class="bor-val">${rating !== undefined ? rating : '—'}</span><span class="bor-label">/10</span>`;
+    btn.onclick = () => assignRating(i);
+    grid.appendChild(btn);
+  }
+  document.getElementById('bor-count').textContent = `${Object.keys(state.ratings).length} דירגו`;
+}
+
+function renderBorBoard() {
+  const el = document.getElementById('borboard');
+  const entries = Object.entries(state.ratings)
+    .map(([p, r]) => [parseInt(p), r])
+    .sort((a, b) => b[1] - a[1] || a[0] - b[0]);
+  if (entries.length === 0) {
+    el.innerHTML = '<li class="empty-state" style="border:none">טרם נרשמו דירוגים</li>';
+    return;
+  }
+  el.innerHTML = entries.map(([p, r], i) =>
+    `<li><span>${i + 1}. מספר <strong>${p}</strong></span><span>${r}/10</span></li>`
+  ).join('');
+}
+
+function renderBorResults(sortedRatings, roundScores) {
+  const el = document.getElementById('round-results-table');
+  if (!sortedRatings || sortedRatings.length === 0) {
+    el.innerHTML = '<p class="empty-state">לא נרשמו דירוגים</p>'; return;
+  }
+  let html = '<table><thead><tr><th>מקום</th><th>מספר</th><th>דירוג</th><th>נקודות</th></tr></thead><tbody>';
+  sortedRatings.forEach(([participant, rating], idx) => {
+    html += `<tr><td>${idx + 1}</td><td>${participant}</td><td>${rating}/10</td><td>+${roundScores[participant] || 0}</td></tr>`;
+  });
+  el.innerHTML = html + '</tbody></table>';
+}
+
+// ---- Render ----
+
+function renderRoundResults(sortedPositions, roundScores) {
+  const el = document.getElementById('round-results-table');
+  if (!sortedPositions || sortedPositions.length === 0) {
+    el.innerHTML = '<p class="empty-state">אף אחד לא הוגדר</p>'; return;
+  }
+  let html = '<table><thead><tr><th>מיקום</th><th>מספר</th><th>נקודות</th></tr></thead><tbody>';
+  sortedPositions.forEach(([pos, participant]) => {
+    html += `<tr><td>${pos}</td><td>${participant}</td><td>+${roundScores[participant] || 0}</td></tr>`;
+  });
+  el.innerHTML = html + '</tbody></table>';
+}
+
+// ---- Summary report ----
+
+async function showSummary() {
+  const data = await roomApi('GET', '/summary');
+  document.getElementById('summary-content').innerHTML = buildReport(data);
+  showScreen('screen-summary');
+}
+
+function buildReport(data) {
+  const now = new Date();
+  const dateStr = now.toLocaleDateString('he-IL') + ' ' + now.toLocaleTimeString('he-IL', { hour: '2-digit', minute: '2-digit' });
+  const allP = data.all_participants.map(Number).sort((a, b) => a - b);
+  const scores = data.scores;
+  const history = data.round_history;
+
+  // final scoreboard
+  const sorted = allP.map(n => ({ n, s: scores[n] || 0 })).sort((a, b) => b.s - a.s || a.n - b.n);
+  let scoreRows = sorted.map((e, i) => {
+    const medal = i === 0 ? ' — מקום ראשון' : i === 1 ? ' — מקום שני' : i === 2 ? ' — מקום שלישי' : '';
+    return `<tr><td>${i + 1}</td><td>${e.n}${medal}</td><td>${e.s}</td></tr>`;
+  }).join('');
+
+  // per-round breakdown
+  let roundsHtml = '';
+  history.forEach((rnd, idx) => {
+    const roundScores = rnd.round_scores;
+    const activity = rnd.activity || '—';
+    const participatedSet = new Set();
+    let entriesHtml = '';
+
+    if (rnd.round_type === 'tzukon') {
+      const lapsEntries = Object.entries(rnd.laps || {})
+        .map(([p, l]) => [parseInt(p), parseFloat(l)])
+        .sort((a, b) => b[1] - a[1]);
+      lapsEntries.forEach(([p]) => participatedSet.add(p));
+      entriesHtml = lapsEntries.map(([p, l], i) => {
+        const pts = roundScores[p] || roundScores[String(p)] || 0;
+        return `<div class="round-entry">
+          <div class="pos">מקום ${i + 1}</div>
+          <div>מספר <strong>${p}</strong></div>
+          <div style="color:#f5a623;font-size:0.78rem;">${l} סיבובים</div>
+          <div class="pts">+${pts} נק'</div>
+        </div>`;
+      }).join('');
+    } else if (rnd.round_type === 'bor') {
+      const ratingsEntries = Object.entries(rnd.ratings || {})
+        .map(([p, r]) => [parseInt(p), parseInt(r)])
+        .sort((a, b) => b[1] - a[1]);
+      ratingsEntries.forEach(([p]) => participatedSet.add(p));
+      entriesHtml = ratingsEntries.map(([p, r], i) => {
+        const pts = roundScores[p] || roundScores[String(p)] || 0;
+        return `<div class="round-entry">
+          <div class="pos">מקום ${i + 1}</div>
+          <div>מספר <strong>${p}</strong></div>
+          <div style="color:#f5a623;font-size:0.78rem;">דירוג ${r}/10</div>
+          <div class="pts">+${pts} נק'</div>
+        </div>`;
+      }).join('');
+    } else {
+      const entries = Object.entries(rnd.positions || {})
+        .map(([pos, p]) => [parseInt(pos), parseInt(p)])
+        .sort((a, b) => a[0] - b[0]);
+      entries.forEach(([, p]) => participatedSet.add(p));
+      entriesHtml = entries.map(([pos, p]) => {
+        const pts = roundScores[p] || roundScores[String(p)] || 0;
+        return `<div class="round-entry">
+          <div class="pos">מקום ${pos}</div>
+          <div>מספר <strong>${p}</strong></div>
+          <div class="pts">+${pts} נק'</div>
+        </div>`;
+      }).join('');
+    }
+
+    const absent = allP.filter(p => !participatedSet.has(p));
+    const absentHtml = absent.length
+      ? `<div class="absent-list">לא השתתפו: ${absent.join(', ')}</div>`
+      : '';
+    const notesHtml = rnd.notes
+      ? `<div style="margin-top:8px;font-size:0.82rem;color:#ccc;border-top:1px solid #1a4a8a;padding-top:6px;">📝 ${rnd.notes}</div>`
+      : '';
+    const typeLabels = { tzukon: 'צוקון', bor: 'חפירת בור' };
+    const typeTag = typeLabels[rnd.round_type] ? ` <span style="color:#aaa;font-size:0.72rem;">(${typeLabels[rnd.round_type]})</span>` : '';
+
+    roundsHtml += `
+    <div class="round-card">
+      <div style="display:flex;align-items:center;gap:10px;margin-bottom:8px;">
+        <h4>מקצה ${idx + 1}${typeTag}</h4>
+        <span class="act-tag">${activity}</span>
+        <span style="color:#aaa;font-size:0.75rem;margin-right:auto;">${participatedSet.size} משתתפים</span>
+      </div>
+      <div class="round-grid">${entriesHtml}</div>
+      ${absentHtml}
+      ${notesHtml}
+    </div>`;
+  });
+
+  return `
+  <div class="report-header">
+    <h1>סיכום גיבוש — יום סיירות</h1>
+    <div class="report-meta">חדר: <strong>${state.roomCode}</strong> &nbsp;|&nbsp; תאריך: ${dateStr} &nbsp;|&nbsp; משתתפים: ${allP.length} &nbsp;|&nbsp; מקצים: ${history.length}</div>
+  </div>
+
+  <div class="report-section">
+    <div class="card">
+      <h2>טבלת ניקוד סופית</h2>
+      <table><thead><tr><th>מקום</th><th>מספר</th><th>ניקוד</th></tr></thead>
+      <tbody>${scoreRows}</tbody></table>
+    </div>
+  </div>
+
+  ${buildActivityChart(history, allP)}
+
+  <div class="report-section">
+    <h3>פירוט מקצים (${history.length} סיבובים)</h3>
+    ${roundsHtml || '<p class="empty-state">לא הוקלטו מקצים</p>'}
+  </div>`;
+}
+
+function buildActivityChart(history, allP) {
+  if (history.length === 0 || allP.length === 0) return '';
+
+  // Group sequential rounds into activity sessions (round_num===1 marks a new session)
+  const sessions = [];
+  history.forEach(rnd => {
+    const roundNum = rnd.round_num || 1;
+    if (roundNum === 1 || sessions.length === 0) {
+      sessions.push({ label: rnd.activity || '—', scores: {} });
+    }
+    const sess = sessions[sessions.length - 1];
+    Object.entries(rnd.round_scores || {}).forEach(([p, pts]) => {
+      const pi = parseInt(p);
+      sess.scores[pi] = (sess.scores[pi] || 0) + pts;
+    });
+  });
+
+  const COLORS = ['#e94560', '#f5a623', '#27ae60', '#4a90e2', '#9b59b6', '#e67e22'];
+  const W = 580, H = 220, PADL = 38, PADB = 28, PADR = 8, PADT = 8;
+  const chartW = W - PADL - PADR;
+  const chartH = H - PADT - PADB;
+
+  const maxScore = Math.max(
+    ...allP.map(p => sessions.reduce((s, sess) => s + (sess.scores[p] || 0), 0)),
+    1
+  );
+
+  const barGroupW = chartW / allP.length;
+  const barW = Math.max(4, Math.min(barGroupW * 0.65, 22));
+
+  let yLines = '', bars = '', labels = '';
+
+  for (let i = 0; i <= 4; i++) {
+    const y = PADT + chartH - (i / 4) * chartH;
+    const val = Math.round((i / 4) * maxScore);
+    yLines += `<line x1="${PADL}" y1="${y.toFixed(1)}" x2="${W - PADR}" y2="${y.toFixed(1)}" stroke="#ddd" stroke-width="1"/>`;
+    yLines += `<text x="${(PADL - 4).toFixed(1)}" y="${(y + 3).toFixed(1)}" text-anchor="end" font-size="9" fill="#666">${val}</text>`;
+  }
+
+  allP.forEach((p, pi) => {
+    const cx = PADL + pi * barGroupW + barGroupW / 2;
+    let cumY = PADT + chartH;
+    sessions.forEach((sess, si) => {
+      const pts = sess.scores[p] || 0;
+      if (pts <= 0) return;
+      const bh = (pts / maxScore) * chartH;
+      const by = cumY - bh;
+      bars += `<rect x="${(cx - barW / 2).toFixed(1)}" y="${by.toFixed(1)}" width="${barW.toFixed(1)}" height="${bh.toFixed(1)}" fill="${COLORS[si % COLORS.length]}" rx="2"/>`;
+      cumY -= bh;
+    });
+    labels += `<text x="${cx.toFixed(1)}" y="${(PADT + chartH + 16).toFixed(1)}" text-anchor="middle" font-size="9" fill="#333">${p}</text>`;
+  });
+
+  let legend = '';
+  sessions.forEach((sess, i) => {
+    const lx = i * 140;
+    if (lx + 140 > W) return;
+    const lbl = sess.label.length > 15 ? sess.label.slice(0, 14) + '…' : sess.label;
+    legend += `<rect x="${lx}" y="0" width="10" height="10" fill="${COLORS[i % COLORS.length]}" rx="2"/>`;
+    legend += `<text x="${lx + 14}" y="9" font-size="9" fill="#333">${lbl}</text>`;
+  });
+
+  return `
+  <div class="report-section">
+    <h3>גרף ניקוד לפי אקט</h3>
+    <svg width="${W}" height="${H}" style="font-family:Arial,sans-serif;display:block;direction:ltr">
+      ${yLines}${bars}${labels}
+    </svg>
+    <svg width="${W}" height="20" style="font-family:Arial,sans-serif;display:block;direction:ltr;margin-top:4px">
+      <g transform="translate(${PADL},4)">${legend}</g>
+    </svg>
+  </div>`;
+}
+
+
+function renderScoreboard(containerId, scores) {
+  const el = document.getElementById(containerId);
+  const sorted = Object.entries(scores)
+    .map(([k, v]) => ({ num: parseInt(k), score: v }))
+    .sort((a, b) => b.score - a.score || a.num - b.num);
+  if (sorted.every(s => s.score === 0)) {
+    el.innerHTML = '<p class="empty-state">עדיין אין ניקוד</p>'; return;
+  }
+  let html = '<table><thead><tr><th>מקום</th><th>מספר</th><th>ניקוד</th></tr></thead><tbody>';
+  sorted.forEach((e, i) => { html += `<tr><td>${i + 1}</td><td>${e.num}</td><td>${e.score}</td></tr>`; });
+  el.innerHTML = html + '</tbody></table>';
+}
+</script>
+</body>
+</html>
