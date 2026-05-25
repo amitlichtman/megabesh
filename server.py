@@ -82,8 +82,13 @@ class RatingRequest(BaseModel):
     rating: int  # 1-10
 
 class EndRoundRequest(BaseModel):
-    n_participants: int = 0  # active group size sent from client; 0 = fallback to entries count
+    n_participants: int = 0
     notes: str = ""
+
+class AdjustRequest(BaseModel):
+    participant: int
+    points: float
+    reason: str = ""
 
 
 # ---- WebSocket ----
@@ -436,6 +441,34 @@ async def end_round(code: str, req: EndRoundRequest = EndRoundRequest()):
     }
     await broadcast(code, msg)
     return {"ok": True, **{k: v for k, v in msg.items() if k != "type"}}
+
+
+@app.post("/api/rooms/{code}/adjust")
+async def adjust_points(code: str, req: AdjustRequest):
+    room = get_room(code)
+    if req.participant not in room["scores"]:
+        raise HTTPException(status_code=400, detail="משתתף לא נמצא")
+    room["scores"][req.participant] = round(room["scores"][req.participant] + req.points, 2)
+    room["round_history"].append({
+        "round_type": "adjustment",
+        "activity": req.reason or "התאמה ידנית",
+        "round_num": 1,
+        "num_rounds": 1,
+        "participant": req.participant,
+        "points": req.points,
+        "reason": req.reason,
+        "round_scores": {req.participant: req.points},
+        "notes": "",
+    })
+    msg = {
+        "type": "adjustment",
+        "participant": req.participant,
+        "points": req.points,
+        "reason": req.reason,
+        "scores": room["scores"],
+    }
+    await broadcast(code, msg)
+    return {"ok": True, **msg}
 
 
 @app.get("/api/rooms/{code}/summary")

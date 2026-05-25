@@ -200,6 +200,30 @@
   }
   .rating-sel button.active { border-color: #f5a623; background: #2a2200; color: #f5a623; }
 
+  /* Floating adjust button */
+  #float-adjust-btn {
+    position: fixed; bottom: 22px; left: 22px; z-index: 1000;
+    background: #f5a623; color: #1a1a2e; border: none;
+    border-radius: 50%; width: 54px; height: 54px;
+    font-size: 1.5rem; cursor: pointer; box-shadow: 0 4px 14px rgba(0,0,0,0.5);
+    display: none; align-items: center; justify-content: center;
+    transition: transform 0.12s;
+  }
+  #float-adjust-btn.visible { display: flex; }
+  #float-adjust-btn:active { transform: scale(0.92); }
+
+  /* Adjust modal */
+  #adjust-modal {
+    display: none; position: fixed; inset: 0; z-index: 2000;
+    background: rgba(0,0,0,0.72); align-items: center; justify-content: center; padding: 20px;
+  }
+  #adjust-modal.open { display: flex; }
+  .modal-box {
+    background: #16213e; border-radius: 16px; padding: 24px; width: 100%; max-width: 400px;
+    border: 1px solid #0f3460;
+  }
+  .modal-box h2 { color: #f5a623; margin-bottom: 16px; font-size: 1.2rem; }
+
   /* Activity selector */
   .activity-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; margin-bottom: 10px; }
   .act-btn {
@@ -312,6 +336,8 @@
     <div class="actions-row">
       <button class="btn-secondary" onclick="clearActivePosition()">מחק ממיקום</button>
       <button class="btn-secondary" style="background:#4a1515;color:#ffaaaa;" onclick="removeParticipant()">הסר מהתרגיל</button>
+    </div>
+    <div class="actions-row">
       <button class="btn-secondary" style="background:#1a4a25;color:#aaffbb;" onclick="addParticipant()">הוסף מספר</button>
       <button class="btn-secondary" style="background:#2a2a4a;color:#aaaaff;" onclick="compactPositions()">דחוף לראשון</button>
     </div>
@@ -496,10 +522,40 @@
   </div>
 
   <div class="card">
+    <h2>התאמת נקודות ידנית</h2>
+    <p style="color:#aaa;margin-bottom:10px;">בכל רגע ניתן להוסיף או להוריד נקודות ממשתתף ספציפי, מחוץ לאקטים הרגילים.</p>
+    <div class="help-row"><span class="help-btn-tag">כפתור ✏️</span><span>כפתור צף בפינה השמאלית התחתונה של המסך — לחץ עליו בכל שלב כדי לפתוח את חלון ההתאמה.</span></div>
+    <div class="help-row"><span class="help-btn-tag">מספר משתתף</span><span>הכנס את מספר המשתתף שרוצים לשנות לו את הניקוד.</span></div>
+    <div class="help-row"><span class="help-btn-tag">נקודות</span><span>מספר חיובי להוספת נקודות, מספר שלילי להפחתה. לדוגמה: 10 = הוסף עשר, -5 = הפחת חמש.</span></div>
+    <div class="help-row"><span class="help-btn-tag">סיבה</span><span>תיאור קצר שיופיע בדוח הסיום — למה ניתנה ההתאמה (לא חובה).</span></div>
+    <div class="help-example">דוגמה: הגיב נורא יפה בשדה — מוסיפים 15 נקודות עם הסבר "תגובה מעולה בשטח".</div>
+  </div>
+
+  <div class="card">
     <h2>סיום גיבוש — דוח מפורט</h2>
     <div class="help-row"><span class="help-btn-tag">סיום גיבוש</span><span>יוצר דוח מלא הכולל: טבלת ניקוד סופית, גרף עמודות צבעוני לפי אקטים, ופירוט כל מקצה עם התוצאות.</span></div>
     <div class="help-row"><span class="help-btn-tag">הדפס / שמור PDF</span><span>שומר את הדוח כ-PDF. רק דף הדוח מודפס — שאר המסכים לא מופיעים.</span></div>
     <div class="help-row"><span class="help-btn-tag">הערות</span><span>בכל סיבוב ניתן לכתוב הערות חופשיות. הן יופיעו בדוח מתחת לתוצאות של אותו מקצה.</span></div>
+  </div>
+</div>
+
+<!-- Floating adjust button -->
+<button id="float-adjust-btn" onclick="openAdjustModal()" title="התאמת נקודות">✏️</button>
+
+<!-- Adjust modal -->
+<div id="adjust-modal">
+  <div class="modal-box">
+    <h2>התאמת נקודות ידנית</h2>
+    <label style="color:#aaa;font-size:0.88rem;display:block;margin-bottom:6px;">מספר משתתף</label>
+    <input type="number" id="adj-participant" min="1" placeholder="מספר...">
+    <label style="color:#aaa;font-size:0.88rem;display:block;margin-bottom:6px;">נקודות (חיובי = הוספה, שלילי = הפחתה)</label>
+    <input type="number" id="adj-points" placeholder="לדוגמה: 10 או -5">
+    <label style="color:#aaa;font-size:0.88rem;display:block;margin-bottom:6px;">סיבה (אופציונלי)</label>
+    <input type="text" id="adj-reason" placeholder="למה?" maxlength="100">
+    <div style="display:flex;gap:10px;margin-top:4px;">
+      <button class="btn-secondary" style="flex:1" onclick="closeAdjustModal()">ביטול</button>
+      <button class="btn-primary" style="flex:2" onclick="submitAdjustment()">אישור</button>
+    </div>
   </div>
 </div>
 
@@ -605,6 +661,12 @@ function handleWsMessage(msg) {
     }
     renderScoreboard('scoreboard-results', state.scores);
     showScreen('screen-results');
+  } else if (msg.type === 'adjustment') {
+    state.scores = msg.scores;
+    state.roundCount++;
+    renderScoreboard('scoreboard-waiting', state.scores);
+    renderScoreboard('scoreboard-results', state.scores);
+    document.getElementById('round-count-badge').textContent = `סיבוב ${state.roundCount}`;
   } else if (msg.type === 'session_created') {
     initLocalSession(msg.participants);
     showWaiting();
@@ -683,6 +745,37 @@ function roomApi(method, suffix, body) {
   return api(method, `/api/rooms/${state.roomCode}${suffix}`, body);
 }
 
+// ---- Manual adjustment ----
+
+function openAdjustModal() {
+  document.getElementById('adj-participant').value = '';
+  document.getElementById('adj-points').value = '';
+  document.getElementById('adj-reason').value = '';
+  document.getElementById('adjust-modal').classList.add('open');
+  document.getElementById('adj-participant').focus();
+}
+
+function closeAdjustModal() {
+  document.getElementById('adjust-modal').classList.remove('open');
+}
+
+async function submitAdjustment() {
+  const participant = parseInt(document.getElementById('adj-participant').value);
+  const points = parseFloat(document.getElementById('adj-points').value);
+  const reason = document.getElementById('adj-reason').value.trim();
+  if (!participant || isNaN(participant)) { alert('הכנס מספר משתתף תקין'); return; }
+  if (isNaN(points) || points === 0) { alert('הכנס כמות נקודות (לא אפס)'); return; }
+  try {
+    const data = await roomApi('POST', '/adjust', { participant, points, reason });
+    state.scores = data.scores;
+    state.roundCount++;
+    renderScoreboard('scoreboard-waiting', state.scores);
+    renderScoreboard('scoreboard-results', state.scores);
+    document.getElementById('round-count-badge').textContent = `סיבוב ${state.roundCount}`;
+    closeAdjustModal();
+  } catch {}
+}
+
 // ---- Room management ----
 
 async function createRoom() {
@@ -732,6 +825,8 @@ function showScreen(id) {
   document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
   document.getElementById(id).classList.add('active');
   window.scrollTo(0, 0);
+  const showFloat = !!state.roomCode && id !== 'screen-landing' && id !== 'screen-summary';
+  document.getElementById('float-adjust-btn').classList.toggle('visible', showFloat);
 }
 
 function showWaiting() {
@@ -1244,6 +1339,24 @@ function buildReport(data) {
   // per-round breakdown
   let roundsHtml = '';
   history.forEach((rnd, idx) => {
+    if (rnd.round_type === 'adjustment') {
+      const pts = rnd.points;
+      const sign = pts >= 0 ? '+' : '';
+      const col = pts >= 0 ? '#4aaa4a' : '#e94560';
+      roundsHtml += `
+      <div class="round-card" style="border-right:3px solid ${col};">
+        <div style="display:flex;align-items:center;gap:10px;margin-bottom:6px;">
+          <h4>מקצה ${idx + 1}</h4>
+          <span class="act-tag">התאמה ידנית</span>
+        </div>
+        <div style="font-size:0.9rem;">
+          <span style="color:#aaa;">מספר </span><strong>${rnd.participant}</strong>
+          <span style="color:${col};margin-right:12px;font-weight:bold;">${sign}${pts} נק'</span>
+          ${rnd.reason ? `<span style="color:#aaa;font-size:0.82rem;">— ${rnd.reason}</span>` : ''}
+        </div>
+      </div>`;
+      return;
+    }
     const roundScores = rnd.round_scores;
     const activity = rnd.activity || '—';
     const participatedSet = new Set();
@@ -1343,6 +1456,7 @@ function buildActivityChart(history, allP) {
   // Group sequential rounds into activity sessions (round_num===1 marks a new session)
   const sessions = [];
   history.forEach(rnd => {
+    if (rnd.round_type === 'adjustment') return;
     const roundNum = rnd.round_num || 1;
     if (roundNum === 1 || sessions.length === 0) {
       sessions.push({ label: rnd.activity || '—', scores: {} });
